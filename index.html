@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Controle JPY - Extra em Todos os Meses</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f4f7f6; display: flex; justify-content: center; padding: 20px; margin: 0; }
+        
+        .card { background: white; padding: 25px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); width: 100%; max-width: 750px; border-top: 6px solid #2c3e50; }
+        
+        h2 { color: #2c3e50; text-align: center; margin: 0 0 20px 0; font-size: 22px; }
+        
+        .header-box { margin-bottom: 15px; padding: 15px; background: #f8f9fa; border-radius: 10px; border: 1px solid #e9ecef; }
+        .label-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+        .label-text { color: #7f8c8d; font-size: 11px; font-weight: bold; text-transform: uppercase; }
+        .new-total-display { color: #27ae60; font-size: 13px; font-weight: bold; background: #e8f5e9; padding: 3px 10px; border-radius: 5px; }
+        
+        .main-input { position: relative; display: flex; align-items: center; }
+        .currency { position: absolute; left: 12px; font-size: 20px; font-weight: bold; color: #2c3e50; }
+        input[type="text"] { width: 100%; padding: 10px 10px 10px 40px; font-size: 22px; border: 1px solid #dfe6e9; border-radius: 8px; outline: none; font-weight: bold; box-sizing: border-box; }
+        
+        .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 15px; }
+        .box { padding: 12px; border-radius: 10px; text-align: center; border: 1px solid #dee2e6; }
+        .box-blue { background: #eef6ff; }
+        .box-orange { background: #fffaf0; }
+        .box-label { font-size: 10px; color: #6c757d; display: block; font-weight: bold; margin-bottom: 4px; }
+        .box-value { font-size: 18px; font-weight: bold; }
+        
+        .list-header { display: grid; grid-template-columns: 120px 1fr 1fr 50px; padding: 10px; background: #2c3e50; color: white; border-radius: 8px; font-size: 11px; margin-bottom: 8px; text-align: center; font-weight: bold; }
+        .item { display: grid; grid-template-columns: 120px 1fr 1fr 50px; align-items: center; padding: 15px 0; border-bottom: 1px solid #eee; gap: 10px; }
+        
+        .date-text { font-size: 14px; font-weight: 600; color: #2c3e50; text-align: left; }
+        
+        .val-input { width: 100%; padding: 12px; border: 2px solid #dfe6e9; border-radius: 12px; font-size: 16px; text-align: right; outline: none; box-sizing: border-box; color: #2c3e50; font-weight: 600; }
+        .extra-input { border-color: #f1c40f; background-color: #fffdf0; } /* Destaque leve para o campo extra */
+        
+        input[type="checkbox"] { width: 22px; height: 22px; accent-color: #2c3e50; cursor: pointer; margin: 0 auto; }
+        
+        .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+        .btn-secondary { padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 12px; color: white; transition: 0.3s; }
+        .btn-add { grid-column: span 2; background: #2c3e50; margin-bottom: 10px; }
+        .btn-delete { background: #c0392b; }
+        .btn-secondary:hover { opacity: 0.8; }
+
+        .text-blue { color: #0056b3; }
+        .text-orange { color: #d35400; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>💴 Fluxo de Amortização JPY</h2>
+    
+    <div class="header-box">
+        <div class="label-header">
+            <span class="label-text">Valor Principal</span>
+            <span id="novoValorFrente" class="new-total-display">Novo Total: ¥ 0</span>
+        </div>
+        <div class="main-input">
+            <span class="currency">¥</span>
+            <input type="text" id="valorPego" placeholder="0" oninput="formatarInput(this); calcular();">
+        </div>
+    </div>
+
+    <div class="summary">
+        <div class="box box-blue">
+            <span class="box-label">Parcela Estimada (10%)</span>
+            <span class="box-value text-blue" id="resParcela">¥ 0</span>
+        </div>
+        <div class="box box-orange">
+            <span class="box-label">Saldo de Quitação</span>
+            <span class="box-value text-orange" id="resSaldo">¥ 0</span>
+        </div>
+    </div>
+
+    <div class="list-header">
+        <span>VENCIMENTO</span>
+        <span>REGISTRO MÊS</span>
+        <span>ABATER EXTRA</span>
+        <span>PAGO</span>
+    </div>
+
+    <div id="listaMeses"></div>
+    
+    <div class="actions">
+        <button class="btn-secondary btn-add" onclick="adicionarMes()">+ Próximo Mês</button>
+        <button class="btn-secondary btn-delete" onclick="apagarTudo()">Apagar Tudo</button>
+    </div>
+</div>
+
+<script>
+    const lista = document.getElementById('listaMeses');
+    const fmtMoeda = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' });
+    const fmtNumero = new Intl.NumberFormat('ja-JP');
+    
+    let mesContador = 0;
+    let ultimaData = new Date(2026, 4, 25); 
+
+    function adicionarMes() {
+        let dataFormatada = ultimaData.toLocaleDateString('pt-BR');
+        
+        let itemHTML = `
+            <div class="item" id="item-${mesContador}">
+                <span class="date-text">${dataFormatada}</span>
+                <input type="text" class="val-input" placeholder="Registro" id="reg-${mesContador}" oninput="formatarInput(this);">
+                <input type="text" class="val-input extra-input" placeholder="¥ Extra" id="extra-${mesContador}" oninput="formatarInput(this); calcular();">
+                <input type="checkbox" id="chk-${mesContador}" onchange="calcular()">
+            </div>
+        `;
+        
+        lista.insertAdjacentHTML('beforeend', itemHTML);
+        
+        ultimaData.setMonth(ultimaData.getMonth() + 1);
+        mesContador++;
+        calcular();
+    }
+
+    // Inicializa com 12 meses, todos com campo extra disponível
+    for (let i = 0; i < 12; i++) { adicionarMes(); }
+
+    function formatarInput(el) {
+        let valor = el.value.replace(/\D/g, "");
+        el.value = valor !== "" ? fmtNumero.format(valor) : "";
+    }
+
+    function limparNum(t) { return parseFloat(t.replace(/\D/g, "")) || 0; }
+
+    function calcular() {
+        let principalOriginal = limparNum(document.getElementById('valorPego').value);
+        let abatimentoExtraTotal = 0;
+
+        for (let i = 0; i < mesContador; i++) {
+            let campoExtra = document.getElementById(`extra-${i}`);
+            if (campoExtra) {
+                abatimentoExtraTotal += limparNum(campoExtra.value);
+            }
+        }
+
+        let saldoAtualizado = principalOriginal - abatimentoExtraTotal;
+        let novaParcela = Math.round(saldoAtualizado * 0.10);
+
+        document.getElementById('novoValorFrente').innerText = "Novo Total: " + fmtMoeda.format(Math.max(0, saldoAtualizado));
+        document.getElementById('resParcela').innerText = fmtMoeda.format(novaParcela);
+        document.getElementById('resSaldo').innerText = fmtMoeda.format(Math.max(0, saldoAtualizado));
+    }
+
+    function apagarTudo() {
+        if (confirm("Deseja apagar tudo?")) {
+            location.reload();
+        }
+    }
+</script>
+</body>
+</html>
